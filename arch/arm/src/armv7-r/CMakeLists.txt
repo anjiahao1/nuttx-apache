@@ -56,6 +56,10 @@ if(CONFIG_SMP)
   list(APPEND SRCS arm_cpuhead.S arm_cpustart.c arm_smpcall.c arm_scu.c)
 endif()
 
+if(CONFIG_ARCH_ADDRENV)
+  list(APPEND SRCS arm_addrenv.c)
+endif()
+
 target_sources(arch PRIVATE ${SRCS})
 
 if(NOT CONFIG_BUILD_FLAT AND CONFIG_ARCH_HAVE_PERF_EVENTS_USER_ACCESS)
