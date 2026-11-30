@@ -166,7 +166,10 @@ if(NOT COMMAND nuttx_add_elf_app)
       if(TARGET STARTUP_OBJS)
         add_dependencies(${ELF_TARGET} STARTUP_OBJS)
       endif()
-      if(NOT "${CMAKE_C_COMPILER}" MATCHES "gcc$|clang$")
+      if(NOT CMAKE_ELF_LD)
+        set(CMAKE_ELF_LD ${CMAKE_LD})
+      endif()
+      if(NOT "${CMAKE_ELF_LD}" MATCHES "gcc$")
         set(USE_LINKER True)
       endif()
       if(STACKSIZE)
@@ -202,7 +205,7 @@ if(NOT COMMAND nuttx_add_elf_app)
       # and for elf_fixup.py
       set(ELF_LINK_ARGS
           # add default link option
-          ${CMAKE_C_COMPILER} ${NUTTX_EXTRA_FLAGS} -T
+          ${CMAKE_ELF_LD} -T
           ${CMAKE_BINARY_DIR}/gnu-elf.ld
           # add global MOD link option if dynlib link
           $<$<BOOL:${DYNLIB_ELF_MODE}>:$<TARGET_PROPERTY:nuttx_global,NUTTX_MOD_APP_LINK_OPTIONS>>
