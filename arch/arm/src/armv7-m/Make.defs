@@ -42,3 +42,7 @@ ifneq ($(filter y,$(CONFIG_ARM_MPU) $(CONFIG_ARM_MPU_EARLY_RESET)),)
 endif
 
 VPATH += arm_m
+
+ifeq ($(CONFIG_ARCH_ADDRENV),y)
+  CMN_CSRCS += arm_addrenv.c
+endif
