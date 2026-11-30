@@ -29,8 +29,16 @@
 #  define DATA CONFIG_ARCH_DATA_VBASE + ARCH_DATA_RESERVE_SIZE
 
 #else
-#  define TEXT 0x0
-#  define DATA
+#  ifndef TEXT
+#    define TEXT 0x0
+#  endif
+#  ifndef DATA
+#    define DATA
+#  endif
+#endif
+
+#ifndef EXTERN_SYMBOLS
+#  define EXTERN_SYMBOLS
 #endif
 
 /* A chip that selects CONFIG_ARCH_HAVE_TEXT_HEAP_WORD_ALIGNED_READ cannot
@@ -175,7 +183,19 @@ SECTIONS
 
   DATA_ALIGN
 
+  /* _eronly marks the end of the file content: a fixed-address ELF keeps
+   * .data in flash right after the read-only sections and the loader
+   * copies it to its RAM address at run time.  FDPIC keeps the writable
+   * segment's LMA equal to its VMA.
+   */
+
+  _eronly = ABSOLUTE(.);
+
+#ifdef CONFIG_FDPIC
   .data DATA_START :
+#else
+  .data DATA_START : AT(_eronly)
+#endif
     {
       _sdata = . ;
       *(.data)
@@ -241,7 +261,15 @@ SECTIONS
       *(COMMON)
       . = ALIGN(SECTIONS_ALIGN);
       _ebss = . ;
+
+#ifdef HEAPSIZE
+      _sheap = .;
+      . = . + HEAPSIZE;
+      _eheap = .;
+#endif
     } PHDR_DATA
+
+  EXTERN_SYMBOLS
 
     /* Stabs debugging sections.    */
 
