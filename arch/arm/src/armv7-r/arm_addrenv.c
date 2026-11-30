@@ -79,9 +79,11 @@
 #include <nuttx/arch.h>
 #include <nuttx/cache.h>
 #include <nuttx/tls.h>
+#include <nuttx/mm/mm.h>
 
 #include "mpu.h"
 #include "sched/sched.h"
+#include "group/group.h"
 
 /****************************************************************************
  * Private Data
@@ -91,6 +93,10 @@
 
 #ifdef CONFIG_ARCH_STACK_PROTECT
 static unsigned int g_addrenv_stack_region;
+#endif
+
+#ifdef CONFIG_MM_TASK_HEAP
+static unsigned int g_addrenv_heap_region;
 #endif
 
 /****************************************************************************
@@ -138,22 +144,49 @@ int up_addrenv_create(size_t textsize, size_t datasize, size_t heapsize,
   /* When use mpu addrenv info must set by modlib */
 
   addrenv->textsize = textsize;
+  addrenv->datasize = datasize;
+  addrenv->heapsize = heapsize;
+
+#ifdef CONFIG_MM_TASK_HEAP
+  /* Allocate the heap memory */
+
+  group_heap_initialize((struct mm_heap_s **)&addrenv->heap,
+                        CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN, heapsize);
+  if (addrenv->heap != 0)
+    {
+      /* Initialize the memory manager */
+
+      mm_initialize("Module", (void *)addrenv->heap,
+                    CONFIG_MM_TASK_HEAP_DEFAULT_SIZE);
+    }
+  else
+    {
+      return -ENOMEM;
+    }
+
   if (textsize != 0)
     {
-      DEBUGASSERT(addrenv->text);
+      addrenv->text =
+        (uintptr_t)mm_memalign((void *)addrenv->heap,
+                               CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN, textsize);
+      if (addrenv->text == 0)
+        {
+          group_heap_uninitialize((void *)addrenv->heap);
+          return -ENOMEM;
+        }
     }
 
-  addrenv->datasize = datasize;
   if (datasize != 0)
     {
-      DEBUGASSERT(addrenv->data);
-    }
-
-#ifdef CONFIG_BUILD_PROTECTED
-  addrenv->heapsize = heapsize;
-  if (heapsize != 0)
-    {
-      DEBUGASSERT(addrenv->heap);
+      addrenv->data =
+        (uintptr_t)mm_memalign((void *)(addrenv->heap),
+                               CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN, datasize);
+      if (addrenv->data == 0)
+        {
+          mm_free((void *)addrenv->heap, (void *)addrenv->text);
+          group_heap_uninitialize((void *)addrenv->heap);
+          return -ENOMEM;
+        }
     }
 #endif
 
@@ -180,6 +213,20 @@ int up_addrenv_destroy(arch_addrenv_t *addrenv)
 {
   binfo("addrenv=%p\n", addrenv);
   DEBUGASSERT(addrenv);
+
+#ifdef CONFIG_MM_TASK_HEAP
+  if (mm_heapmember((void *)addrenv->heap, (void *)addrenv->text))
+    {
+      mm_free((void *)addrenv->heap, (void *)addrenv->text);
+    }
+
+  if (mm_heapmember((void *)addrenv->heap, (void *)addrenv->data))
+    {
+      mm_free((void *)addrenv->heap, (void *)addrenv->data);
+    }
+
+  group_heap_uninitialize((void *)addrenv->heap);
+#endif
 
   memset(addrenv, 0, sizeof(arch_addrenv_t));
   return OK;
@@ -261,8 +308,30 @@ int up_addrenv_vdata(arch_addrenv_t *addrenv, uintptr_t textsize,
 
 int up_addrenv_select(const arch_addrenv_t *addrenv)
 {
-  binfo("addrenv=%p\n", addrenv);
-  DEBUGASSERT(addrenv);
+#ifdef CONFIG_MM_TASK_HEAP
+  if (g_addrenv_heap_region == 0)
+    {
+      g_addrenv_heap_region = mpu_allocregion();
+    }
+
+  if (addrenv->heap && (addrenv->data == 0 ||
+      mm_heapmember((void *)addrenv->heap, (void *)addrenv->data)))
+    {
+      /* Heap include data or just have heap region */
+
+    mpu_modify_region(g_addrenv_heap_region, addrenv->heap,
+                      addrenv->heapsize,
+                      MPU_RACR_S | MPU_RACR_C | MPU_RACR_AP_RWRW);
+    }
+  else if (addrenv->data)
+    {
+      /* Just data region */
+
+      mpu_modify_region(g_addrenv_heap_region, addrenv->data,
+                        addrenv->datasize,
+                        MPU_RACR_S | MPU_RACR_C | MPU_RACR_AP_RWRW);
+    }
+#endif
 
   return OK;
 }
@@ -366,9 +435,6 @@ int up_addrenv_attach(struct tcb_s *ptcb, struct tcb_s *tcb)
 int up_addrenv_detach(struct tcb_s *tcb)
 {
   binfo("tcb=%p\n", tcb);
-
-  /* Nothing needs to be done in this implementation */
-
   return OK;
 }
 
