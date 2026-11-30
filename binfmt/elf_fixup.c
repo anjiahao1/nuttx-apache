@@ -41,9 +41,14 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define FIXUP_TABLE \
+#ifdef CONFIG_ELF_FIXUP_CUSTOM_TABLE
+#  define ELF_FIXUP_TABLE \
+  (&g_elf_fixup_table[g_elf_fixup_table_size - 1])
+#else
+#  define ELF_FIXUP_TABLE \
   ((FAR const struct elf_fixup_s *) \
   (CONFIG_ELF_FIXUP_FLASH_START + CONFIG_ELF_FIXUP_FLASH_SIZE) - 1)
+#endif
 
 /****************************************************************************
  * Private Function Prototypes
@@ -66,6 +71,15 @@ static struct binfmt_s g_elf_fixup_binfmt =
 };
 
 /****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
+#ifdef CONFIG_ELF_FIXUP_CUSTOM_TABLE
+extern const struct elf_fixup_s g_elf_fixup_table[];
+extern const size_t g_elf_fixup_table_size;
+#endif
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -86,7 +100,7 @@ static int elf_fixup_loadbinary(FAR struct binary_s *binp,
    * region.
    */
 
-  FAR const struct elf_fixup_s *fixup = FIXUP_TABLE;
+  FAR const struct elf_fixup_s *fixup = ELF_FIXUP_TABLE;
   FAR const char *name;
   int i;
 
@@ -276,7 +290,7 @@ void elf_fixup_uninitialize(void)
 
 uintptr_t elf_fixup_ramstart(void)
 {
-  FAR const struct elf_fixup_s *fixup = FIXUP_TABLE;
+  FAR const struct elf_fixup_s *fixup = ELF_FIXUP_TABLE;
   uintptr_t ramstart = UINTPTR_MAX;
   int i;
 
