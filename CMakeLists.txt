@@ -972,6 +972,9 @@ endif()
 
 if(CONFIG_BUILD_PROTECTED)
 
+  file(TOUCH "${CMAKE_CURRENT_BINARY_DIR}/empty.c")
+  target_sources(nuttx_user PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/empty.c")
+
   get_property(nuttx_system_libs GLOBAL PROPERTY NUTTX_SYSTEM_LIBRARIES)
 
   get_property(nuttx_user_libs GLOBAL PROPERTY NUTTX_USER_LIBRARIES)
