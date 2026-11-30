@@ -68,6 +68,15 @@ Adjustments need to be made using menuconfig::
 
 For details, see `fix RX/TX interrupts order <https://github.com/qemu/qemu/commit/5a558be93ad628e5bed6e0ee062870f49251725c>`_
 
+6. elffixup::
+
+     cmake -B ../build -DBOARD_CONFIG=boards/arm/mps/mps3-an547/configs/elffixup
+     cmake --build ../build
+     qemu-system-arm -M mps3-an547 -m 2G -device loader,file=../build/nuttx.hex -gdb tcp::1128 -nographic
+     nsh> hello
+     nsh> ostest
+
+
 Debugging with QEMU
 ===================
 
