@@ -29,32 +29,14 @@ list(
   arm_systemreset.c
   arm_svcall.c
   arm_initialstate.c
-  arm_doirq.c
-  arm_cpuinfo.c
   arm_trigger_irq.c)
 
 if(NOT CONFIG_ARCH_ARMV6M)
-  list(
-    APPEND
-    SRCS
-    arm_usagefault.c
-    arm_memfault.c
-    arm_cache.c
-    arm_dbgmonitor.c
-    arm_itm.c
-    arm_perf.c)
-endif()
-
-if(CONFIG_ARM_ITMSYSLOG)
-  list(APPEND SRCS arm_itm_syslog.c)
+  list(APPEND SRCS arm_usagefault.c arm_memfault.c)
 endif()
 
 if(CONFIG_ARCH_ARMV8M)
-  list(APPEND SRCS arm_securefault.c arm_sau.c arm_secure_irq.c)
-endif()
-
-if(CONFIG_ARCH_FPU)
-  list(APPEND SRCS arm_fpuconfig.c arm_fpucmp.c)
+  list(APPEND SRCS arm_securefault.c)
 endif()
 
 if(CONFIG_ARM_STACKCHECK)
@@ -65,7 +47,7 @@ if(CONFIG_ARM_SYSTICK)
   list(APPEND SRCS arm_systick.c)
 endif()
 
-if(NOT CONFIG_DISABLE_SIGNALS)
+if(CONFIG_ENABLE_ALL_SIGNALS)
   list(APPEND SRCS arm_sigdeliver.c arm_schedulesigaction.c)
 endif()
 
@@ -89,8 +71,8 @@ if(CONFIG_ARCH_TRUSTZONE_SECURE)
   list(APPEND SRCS arm_gen_nonsecfault.c)
 endif()
 
-if(CONFIG_ARCH_KERNEL_STACK)
-  list(APPEND SRCS arm_addrenv_kstack.c)
+if(CONFIG_ARCH_ADDRENV)
+  list(APPEND SRCS arm_addrenv.c)
 endif()
 
 if(CONFIG_ARM_MPU OR CONFIG_ARM_MPU_EARLY_RESET)
